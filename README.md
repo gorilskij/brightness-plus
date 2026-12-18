@@ -8,13 +8,13 @@ It replaces the combination of Vivid (HDR boost) and MonitorControl Lite (sub-mi
 
 ## Status
 
-Prototype stage. Built-in displays only; external displays are out of scope for now.
+Working app, early. Built-in displays only; external displays are out of scope for now.
 
 | Step | State |
 |---|---|
-| 1. Replicate both effects | Done (`proto/`) |
-| 2. Overlay and key handling | In progress (`proto2/`) |
-| 3. Real app with settings | Not started |
+| 1. Replicate both effects | Done (`proto/` keeps the slider test panel) |
+| 2. Overlay and key handling | Functional; look and animation not yet matched to the native overlay |
+| 3. Real app with settings | In progress (`Sources/BrightnessPlus/`) |
 
 ## How it works
 
@@ -41,35 +41,60 @@ Position is counted in segments, left to right:
 The normal zone bottoms out at one tick rather than zero, so the backlight never switches off.
 Option+Shift moves a quarter segment, as the native keys do.
 
-## Planned settings
+While in the dim or boost zone the system brightness is pinned, so auto-brightness can't move it.
+In the normal zone the system is free to change it, and the next key press continues from there.
 
-- Dim steps (default 6)
-- Boost steps (default 8)
-- Maximum boost (default 4×)
+Hovering over the overlay turns the bar into a slider; dragging on the track sets the level.
+
+## Settings
+
+| Setting | Default |
+|---|---|
+| Dim steps | 6 |
+| Boost steps | 8 |
+| Maximum boost | 4× |
+| Turn off HDR boost after sleep | On |
+| Turn off extra dimming after sleep | Off |
+| Launch at login | Off |
 
 ## Building and running
 
-Requires Xcode command line tools. Quit Vivid and MonitorControl Lite first.
+Requires Xcode command line tools and macOS 13 or later. Quit Vivid and MonitorControl Lite first.
 
 ```sh
-# Step 1: slider test panel
-swiftc -O proto/main.swift -o proto/brightness-proto && proto/brightness-proto
-
-# Step 2: key handling and overlay (quit from the sun icon in the menu bar)
-swiftc -O proto2/main.swift -o proto2/hud-proto && proto2/hud-proto
-
-# Show the overlay at a fixed level without touching the keys
-proto2/hud-proto --demo 19
+scripts/build-app.sh          # builds build/brightness+.app (ad-hoc signed)
+open "build/brightness+.app"
 ```
 
-Quitting either prototype restores the display's colour settings.
+The app lives in the menu bar (sun icon) with Settings and Quit. It asks for the Accessibility
+permission on first launch, which it needs to intercept the brightness keys. Because the build is
+ad-hoc signed, macOS asks for that permission again after each rebuild; during development, run
+the binary from a terminal that already has the permission instead:
+
+```sh
+"build/brightness+.app/Contents/MacOS/BrightnessPlus"
+"build/brightness+.app/Contents/MacOS/BrightnessPlus" --demo 19   # overlay only, fixed level
+"build/brightness+.app/Contents/MacOS/BrightnessPlus" --settings  # open Settings at launch
+```
+
+Quitting restores the display's colour settings.
+
+## Layout
+
+| File | Role |
+|---|---|
+| `Display.swift` | System brightness, gamma table, HDR trigger window |
+| `BrightnessController.swift` | The extended-bar model: zones, stepping, pinning, wake handling |
+| `KeyTap.swift` | Brightness key interception |
+| `HUD.swift` | The overlay and its hover/drag handling |
+| `Settings.swift`, `SettingsView.swift` | Preferences and their window |
+| `main.swift` | App lifecycle, menu bar item, permission flow |
 
 ## Known gaps
 
 - Overlay look and animation don't yet match the native one closely.
-- If macOS changes brightness by itself (auto-brightness) while in the dim or boost zone, the
-  app doesn't react.
-- No hardening for sleep/wake, Night Shift or True Tone resetting the gamma table.
+- Not yet checked whether Night Shift or True Tone disturb the gamma table while dimmed or boosted.
+- No app icon; ad-hoc signing only.
 - On square-cornered HDR displays the trigger pixel may be visible.
 
 ## Prior art

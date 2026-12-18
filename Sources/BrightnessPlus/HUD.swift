@@ -1,94 +1,5 @@
-// Step-2 prototype: brightness keys walk one extended bar (dim | normal | boost),
-// shown in a lookalike of the macOS brightness overlay.
-// Build: swiftc -O proto2/main.swift -o proto2/hud-proto
-// Run:   proto2/hud-proto            (needs Accessibility permission for the launching terminal)
-//        proto2/hud-proto --demo 13  (just show the overlay at a fixed level, no key handling)
 import Cocoa
-import MetalKit
 import SwiftUI
-
-// MARK: - Private brightness API
-
-private let displayServices = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW)
-typealias GetBrightnessFn = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
-typealias SetBrightnessFn = @convention(c) (CGDirectDisplayID, Float) -> Int32
-let getBrightnessFn = dlsym(displayServices, "DisplayServicesGetBrightness").map { unsafeBitCast($0, to: GetBrightnessFn.self) }
-let setBrightnessFn = dlsym(displayServices, "DisplayServicesSetBrightness").map { unsafeBitCast($0, to: SetBrightnessFn.self) }
-
-func systemBrightness(_ id: CGDirectDisplayID) -> Float? {
-    var v: Float = 0
-    guard let f = getBrightnessFn, f(id, &v) == 0 else { return nil }
-    return v
-}
-
-// MARK: - Gamma
-
-struct GammaTable {
-    var r = [CGGammaValue](repeating: 0, count: 256)
-    var g = [CGGammaValue](repeating: 0, count: 256)
-    var b = [CGGammaValue](repeating: 0, count: 256)
-    var count: UInt32 = 0
-
-    static func capture(_ id: CGDirectDisplayID) -> GammaTable? {
-        var t = GammaTable()
-        guard CGGetDisplayTransferByTable(id, 256, &t.r, &t.g, &t.b, &t.count) == .success, t.count > 0 else { return nil }
-        return t
-    }
-
-    func apply(_ id: CGDirectDisplayID, factor: Float) {
-        let n = Int(count)
-        let r2 = r[..<n].map { $0 * factor }, g2 = g[..<n].map { $0 * factor }, b2 = b[..<n].map { $0 * factor }
-        CGSetDisplayTransferByTable(id, count, r2, g2, b2)
-    }
-}
-
-// MARK: - HDR trigger: a 1pt window with EDR content in the top-left corner
-
-final class TriggerRenderer: NSObject, MTKViewDelegate {
-    let queue: MTLCommandQueue
-    init(device: MTLDevice) { queue = device.makeCommandQueue()! }
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
-    func draw(in view: MTKView) {
-        guard let desc = view.currentRenderPassDescriptor,
-              let buf = queue.makeCommandBuffer(),
-              let enc = buf.makeRenderCommandEncoder(descriptor: desc) else { return }
-        enc.endEncoding()
-        if let d = view.currentDrawable { buf.present(d) }
-        buf.commit()
-    }
-}
-
-final class HDRTrigger {
-    private var window: NSWindow?
-    private var renderer: TriggerRenderer?
-    var isOn: Bool { window != nil }
-
-    func set(on: Bool, screen: NSScreen) {
-        if on == isOn { return }
-        guard on else { window?.orderOut(nil); window = nil; renderer = nil; return }
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
-        let frame = NSRect(x: screen.frame.minX, y: screen.frame.maxY - 1, width: 1, height: 1)
-        let w = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
-        w.isReleasedWhenClosed = false
-        w.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) + 1)
-        w.ignoresMouseEvents = true
-        w.hasShadow = false
-        w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-        let view = MTKView(frame: NSRect(origin: .zero, size: frame.size), device: device)
-        view.colorPixelFormat = .rgba16Float
-        view.colorspace = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)
-        view.clearColor = MTLClearColor(red: 4, green: 4, blue: 4, alpha: 1)
-        view.preferredFramesPerSecond = 5
-        (view.layer as? CAMetalLayer)?.wantsExtendedDynamicRangeContent = true
-        let r = TriggerRenderer(device: device)
-        view.delegate = r
-        w.contentView = view
-        w.setFrame(frame, display: true)
-        w.orderFrontRegardless()
-        window = w
-        renderer = r
-    }
-}
 
 // MARK: - Overlay
 
@@ -96,7 +7,7 @@ final class HUDState: ObservableObject {
     @Published var filled: Double = 0   // in segments, across all zones
     @Published var dim = 6              // segments below the normal range
     @Published var boost = 8            // segments above it (0 on displays without HDR headroom)
-    let normal = 16
+    let normal = BrightnessController.normalSteps
     @Published var hovering = false     // pointer is over the overlay: show a continuous slider
     @Published var dragging = false
 
@@ -214,7 +125,7 @@ struct HUDView: View {
 
         Group {
             if #available(macOS 26.0, *) {
-                content.glassEffect(ProcessInfo.processInfo.environment["HUD_GLASS"] == "clear" ? .clear : .regular, in: Capsule())
+                content.glassEffect(.regular, in: Capsule())
             } else {
                 content.background(.ultraThinMaterial, in: Capsule())
             }
@@ -345,142 +256,3 @@ final class HUDWindow {
         }
     }
 }
-
-// MARK: - App
-
-final class App: NSObject, NSApplicationDelegate {
-    let minFactor: Float = 0.02   // darkest dim level, as a gamma multiplier
-    let maxBoost: Float = 4       // top of the boost range; will become a setting
-    let sysMin: Float = 1.0 / 16  // the normal range bottoms out at one tick, never backlight-off
-
-    let displayID = CGMainDisplayID()
-    var screen: NSScreen {
-        NSScreen.screens.first { $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID == displayID } ?? NSScreen.main!
-    }
-    var baseline: GammaTable?
-    let trigger = HDRTrigger()
-    let hud = HUDWindow()
-    var applied: Float = 1
-    var tap: CFMachPort?
-    var statusItem: NSStatusItem?
-
-    /// Position on the extended bar, in segments: [0, dim] dims, (dim, dim+16] is system brightness, above is boost.
-    var level: Double = 0
-    var dim: Double { Double(hud.state.dim) }
-    var total: Double { Double(hud.state.dim + hud.state.normal + hud.state.boost) }
-
-    func applicationDidFinishLaunching(_ n: Notification) {
-        baseline = GammaTable.capture(displayID)
-        if screen.maximumPotentialExtendedDynamicRangeColorComponentValue <= 1 { hud.state.boost = 0 }
-        syncFromSystem()
-
-        if let i = CommandLine.arguments.firstIndex(of: "--demo"), CommandLine.arguments.count > i + 1,
-           let v = Double(CommandLine.arguments[i + 1]) {
-            hud.state.filled = v
-            hud.show(on: screen, autoHide: false)
-            return
-        }
-
-        installTap()
-        hud.container.onDrag = { [weak self] l in self?.setLevel(l) }
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = NSImage(systemSymbolName: "sun.max.circle", accessibilityDescription: "brightness+")
-        let menu = NSMenu()
-        menu.addItem(withTitle: "Quit brightness+ prototype", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.menu = menu
-        statusItem = item
-
-        // EDR headroom ramps up over a second or so after the trigger appears; keep the gamma factor following it.
-        Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in self?.applyGamma() }
-    }
-
-    func applicationWillTerminate(_ n: Notification) { CGDisplayRestoreColorSyncSettings() }
-
-    // MARK: Level <-> hardware
-
-    var inNormalZone: Bool { level >= dim + 1 && level <= dim + 16 }
-
-    func syncFromSystem() {
-        let sys = Double(systemBrightness(displayID) ?? 0.5)
-        level = max(dim + 1, dim + sys * 16)
-    }
-
-    func step(up: Bool, fine: Bool) {
-        // In the normal zone the system may have moved brightness by itself (auto-brightness, Control Centre).
-        if inNormalZone && applied == 1 { syncFromSystem() }
-        let s = fine ? 0.25 : 1.0
-        let next = up ? (level / s + 1e-3).rounded(.down) * s + s : (level / s - 1e-3).rounded(.up) * s - s
-        setLevel(next)
-        hud.show(on: screen)
-    }
-
-    func setLevel(_ new: Double) {
-        level = min(max(new, 0), total)
-        let sys = Float(min(max((level - dim) / 16, Double(sysMin)), 1))
-        _ = setBrightnessFn?(displayID, sys)
-        applyGamma()
-        hud.state.filled = level
-    }
-
-    func applyGamma() {
-        guard let baseline else { return }
-        let s = screen
-        var factor: Float = 1
-        if level < dim + 1 {
-            factor = minFactor + (1 - minFactor) * Float(level / (dim + 1))
-        } else if level > dim + 16, hud.state.boost > 0 {
-            let headroom = Float(s.maximumExtendedDynamicRangeColorComponentValue)
-            let top = min(maxBoost, max(headroom, 1))   // never exceed what the display currently grants
-            factor = 1 + Float((level - dim - 16) / Double(hud.state.boost)) * (top - 1)
-        }
-        trigger.set(on: level > dim + 16 && hud.state.boost > 0, screen: s)
-        if factor != applied { baseline.apply(displayID, factor: factor); applied = factor }
-    }
-
-    // MARK: Brightness keys
-
-    func installTap() {
-        let callback: CGEventTapCallBack = { _, type, event, refcon in
-            let me = Unmanaged<App>.fromOpaque(refcon!).takeUnretainedValue()
-            return me.handle(type: type, event: event)
-        }
-        guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-                                        eventsOfInterest: CGEventMask(1 << 14), callback: callback,
-                                        userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
-            fputs("Could not create the key event tap: grant Accessibility permission to the launching app.\n", stderr)
-            NSApp.terminate(nil); return
-        }
-        tap = t
-        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
-        CGEvent.tapEnable(tap: t, enable: true)
-        fputs("key tap installed\n", stderr)
-    }
-
-    func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            return Unmanaged.passUnretained(event)
-        }
-        guard type.rawValue == 14, let ns = NSEvent(cgEvent: event), ns.subtype.rawValue == 8 else {
-            return Unmanaged.passUnretained(event)
-        }
-        let key = (ns.data1 & 0xFFFF0000) >> 16      // 2 = brightness up, 3 = brightness down
-        let isDown = ((ns.data1 & 0xFF00) >> 8) == 0xA
-        guard key == 2 || key == 3 else { return Unmanaged.passUnretained(event) }
-        if isDown {
-            let fine = ns.modifierFlags.contains(.option) && ns.modifierFlags.contains(.shift)
-            step(up: key == 2, fine: fine)
-        }
-        return nil   // swallow, so the system neither changes brightness nor shows its own overlay
-    }
-}
-
-for sig in [SIGINT, SIGTERM, SIGHUP] {
-    signal(sig) { s in CGDisplayRestoreColorSyncSettings(); exit(128 + s) }
-}
-
-let app = NSApplication.shared
-let delegate = App()
-app.delegate = delegate
-app.setActivationPolicy(.accessory)
-app.run()
