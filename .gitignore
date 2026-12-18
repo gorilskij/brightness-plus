@@ -1,0 +1,6 @@
+# Build outputs
+proto/brightness-proto
+proto2/hud-proto
+.build/
+*.dSYM/
+.DS_Store
