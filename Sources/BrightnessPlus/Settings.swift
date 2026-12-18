@@ -43,7 +43,7 @@ final class Settings: ObservableObject {
             do {
                 if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             } catch {
-                NSLog("brightness+: could not change launch at login: \(error.localizedDescription)")
+                NSLog("Brightness+: could not change launch at login: \(error.localizedDescription)")
             }
         }
     }

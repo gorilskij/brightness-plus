@@ -121,7 +121,7 @@ final class App: NSObject, NSApplicationDelegate {
 
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 190),
                         styleMask: [.titled, .closable, .utilityWindow], backing: .buffered, defer: false)
-        panel.title = "brightness+ prototype"
+        panel.title = "Brightness+ prototype"
         panel.level = .floating
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false

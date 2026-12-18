@@ -1,4 +1,4 @@
-# brightness+
+# Brightness+
 
 A macOS app that extends the brightness bar past both ends: the brightness keys keep
 dimming below the system minimum and keep brightening into HDR above the system maximum,
@@ -63,8 +63,8 @@ Hovering over the overlay turns the bar into a slider; dragging on the track set
 Requires Xcode command line tools and macOS 13 or later. Quit Vivid and MonitorControl Lite first.
 
 ```sh
-scripts/build-app.sh          # builds build/brightness+.app (ad-hoc signed)
-open "build/brightness+.app"
+scripts/build-app.sh          # builds build/Brightness+.app (ad-hoc signed)
+open "build/Brightness+.app"
 ```
 
 The app lives in the menu bar (sun icon) with Settings and Quit. It asks for the Accessibility
@@ -73,9 +73,9 @@ ad-hoc signed, macOS asks for that permission again after each rebuild; during d
 the binary from a terminal that already has the permission instead:
 
 ```sh
-"build/brightness+.app/Contents/MacOS/BrightnessPlus"
-"build/brightness+.app/Contents/MacOS/BrightnessPlus" --demo 19   # overlay only, fixed level
-"build/brightness+.app/Contents/MacOS/BrightnessPlus" --settings  # open Settings at launch
+"build/Brightness+.app/Contents/MacOS/BrightnessPlus"
+"build/Brightness+.app/Contents/MacOS/BrightnessPlus" --demo 19   # overlay only, fixed level
+"build/Brightness+.app/Contents/MacOS/BrightnessPlus" --settings  # open Settings at launch
 ```
 
 Quitting restores the display's colour settings.
