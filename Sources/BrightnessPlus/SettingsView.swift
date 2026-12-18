@@ -6,57 +6,68 @@ final class AppStatus: ObservableObject {
     @Published var boostAvailable = true
 }
 
-/// A count with − and + buttons on the right.
-struct StepCountRow: View {
+/// Every row in the range sections reads the same way: label, control, then the value in a fixed column.
+struct ValueRow<Control: View>: View {
     let title: String
+    let value: String
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack(spacing: 12) {
+                control
+                Text(value).monospacedDigit().foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
+            }
+        }
+    }
+}
+
+struct StepButtons: View {
     @Binding var value: Int
     let range: ClosedRange<Int>
 
     var body: some View {
-        LabeledContent(title) {
-            HStack(spacing: 10) {
-                Text("\(value)").monospacedDigit().frame(minWidth: 22, alignment: .trailing)
-                ControlGroup {
-                    Button { value -= 1 } label: { Image(systemName: "minus").frame(width: 22, height: 18) }
-                        .disabled(value <= range.lowerBound)
-                    Button { value += 1 } label: { Image(systemName: "plus").frame(width: 22, height: 18) }
-                        .disabled(value >= range.upperBound)
-                }
-                .controlSize(.large)
-                .fixedSize()
-            }
+        ControlGroup {
+            Button { value -= 1 } label: { Image(systemName: "minus") }.disabled(value <= range.lowerBound)
+            Button { value += 1 } label: { Image(systemName: "plus") }.disabled(value >= range.upperBound)
         }
+        .fixedSize()
     }
 }
 
 struct SettingsView: View {
     @ObservedObject var settings: Settings
     @ObservedObject var status: AppStatus
+    private let sliderWidth: CGFloat = 170
 
     var body: some View {
         Form {
-            Section("Extended range") {
-                StepCountRow(title: "Dim steps", value: $settings.dimSteps, range: Settings.dimStepsRange)
-                LabeledContent("Minimum dim") {
-                    HStack {
-                        Slider(value: $settings.minBrightness, in: Settings.minBrightnessRange)
-                        Text(String(format: "%.0f%%", settings.minBrightness * 100)).monospacedDigit().frame(width: 48, alignment: .trailing)
-                    }
+            Section("Dim") {
+                ValueRow(title: "Dim steps", value: "\(settings.dimSteps)") {
+                    StepButtons(value: $settings.dimSteps, range: Settings.dimStepsRange)
                 }
-                StepCountRow(title: "Boost steps", value: $settings.boostSteps, range: Settings.boostStepsRange)
-                    .disabled(!status.boostAvailable)
-                LabeledContent("Maximum boost") {
-                    HStack {
-                        Slider(value: $settings.maxBoost, in: Settings.maxBoostRange)
-                        Text(String(format: "%.1f×", settings.maxBoost)).monospacedDigit().frame(width: 48, alignment: .trailing)
-                    }
-                }
-                .disabled(!status.boostAvailable)
-                if !status.boostAvailable {
-                    Text("This display has no HDR headroom, so only the dim range is available.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                ValueRow(title: "Minimum dim", value: String(format: "%.0f%%", settings.minBrightness * 100)) {
+                    Slider(value: $settings.minBrightness, in: Settings.minBrightnessRange)
+                        .controlSize(.small).frame(width: sliderWidth)
                 }
             }
+
+            Section {
+                ValueRow(title: "Boost steps", value: "\(settings.boostSteps)") {
+                    StepButtons(value: $settings.boostSteps, range: Settings.boostStepsRange)
+                }
+                ValueRow(title: "Maximum boost", value: String(format: "%.1f×", settings.maxBoost)) {
+                    Slider(value: $settings.maxBoost, in: Settings.maxBoostRange)
+                        .controlSize(.small).frame(width: sliderWidth)
+                }
+            } header: {
+                Text("Boost")
+            } footer: {
+                if !status.boostAvailable {
+                    Text("This display has no HDR headroom, so only the dim range is available.")
+                }
+            }
+            .disabled(!status.boostAvailable)
 
             Section("After sleep") {
                 Toggle("Turn off dimming", isOn: $settings.resetDimOnWake)
@@ -65,11 +76,10 @@ struct SettingsView: View {
 
             Section("General") {
                 Toggle("Launch at login", isOn: Binding(get: { settings.launchAtLogin }, set: { settings.launchAtLogin = $0 }))
-                LabeledContent("Brightness keys") {
-                    if status.keysActive {
-                        Text("Active").foregroundStyle(.secondary)
-                    } else {
-                        Button("Grant Accessibility access…") {
+                // Only shown when something needs doing: without this permission the brightness keys aren't ours.
+                if !status.keysActive {
+                    LabeledContent("Brightness keys need permission") {
+                        Button("Open Accessibility settings…") {
                             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
                         }
                     }

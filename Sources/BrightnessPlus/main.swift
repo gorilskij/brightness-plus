@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startKeyTap()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "sun.max.circle", accessibilityDescription: "brightness+")
+        statusItem.button?.image = MenuBarIcon.make()
         let menu = NSMenu()
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
@@ -69,6 +69,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status.boostAvailable = controller.boostAvailable
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+        // Don't open with a focus ring on the first button; Tab still reaches every control.
+        settingsWindow?.makeFirstResponder(nil)
+        DispatchQueue.main.async { [weak self] in self?.settingsWindow?.makeFirstResponder(nil) }
+    }
+}
+
+/// A sun with a plus knocked out of its centre, drawn as a template image so the menu bar tints it.
+enum MenuBarIcon {
+    static func make() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            let c = NSPoint(x: 9, y: 9)
+            NSColor.black.set()
+            let rays = NSBezierPath()
+            rays.lineWidth = 1.5
+            rays.lineCapStyle = .round
+            for i in 0..<8 {
+                let a = CGFloat(i) * .pi / 4
+                rays.move(to: NSPoint(x: c.x + cos(a) * 7.0, y: c.y + sin(a) * 7.0))
+                rays.line(to: NSPoint(x: c.x + cos(a) * 8.2, y: c.y + sin(a) * 8.2))
+            }
+            rays.stroke()
+            NSBezierPath(ovalIn: NSRect(x: c.x - 5.2, y: c.y - 5.2, width: 10.4, height: 10.4)).fill()
+
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            let plus = NSBezierPath()
+            plus.lineWidth = 1.6
+            plus.lineCapStyle = .round
+            plus.move(to: NSPoint(x: c.x - 2.9, y: c.y)); plus.line(to: NSPoint(x: c.x + 2.9, y: c.y))
+            plus.move(to: NSPoint(x: c.x, y: c.y - 2.9)); plus.line(to: NSPoint(x: c.x, y: c.y + 2.9))
+            plus.stroke()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "brightness+"
+        return image
     }
 }
 
