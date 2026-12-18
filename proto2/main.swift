@@ -236,8 +236,6 @@ final class HUDContainer: NSView {
     let state: HUDState
     var onDrag: ((Double) -> Void)?
     var onHoverChange: ((Bool) -> Void)?
-    private var inside = false
-
     init(state: HUDState) {
         self.state = state
         super.init(frame: .zero)
@@ -251,11 +249,27 @@ final class HUDContainer: NSView {
 
     var capsuleRect: NSRect { bounds.insetBy(dx: HUDMetrics.shadowPad, dy: HUDMetrics.shadowPad) }
 
-    override func updateTrackingAreas() {
-        trackingAreas.forEach(removeTrackingArea)
-        addTrackingArea(NSTrackingArea(rect: capsuleRect, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
+    /// True if the point (view coordinates) is inside the capsule shape, not just its bounding rectangle.
+    func capsuleContains(_ p: NSPoint) -> Bool {
+        let r = capsuleRect, rad = r.height / 2
+        let cx = min(max(p.x, r.minX + rad), r.maxX - rad)
+        return hypot(p.x - cx, p.y - r.midY) <= rad
     }
-    override func hitTest(_ point: NSPoint) -> NSView? { capsuleRect.contains(convert(point, from: superview)) ? self : nil }
+    /// The slider track plus a little slack for the knob.
+    var barRect: NSRect {
+        let x0 = HUDMetrics.shadowPad + HUDMetrics.barLeading
+        return NSRect(x: x0 - 10, y: bounds.midY - 12, width: state.barWidth + 20, height: 24)
+    }
+
+    /// Called while the overlay is visible. Hover is polled rather than tracked so the window can let
+    /// clicks through everywhere outside the capsule shape.
+    func pointerMoved(toScreen p: NSPoint) {
+        guard let window, !state.dragging else { return }
+        let inside = capsuleContains(convert(window.convertPoint(fromScreen: p), from: nil))
+        window.ignoresMouseEvents = !inside
+        setHover(inside)
+    }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     private func setHover(_ h: Bool) {
@@ -263,16 +277,19 @@ final class HUDContainer: NSView {
         state.hovering = h
         onHoverChange?(h)
     }
-    override func mouseEntered(with e: NSEvent) { inside = true; setHover(true) }
-    override func mouseExited(with e: NSEvent) { inside = false; if !state.dragging { setHover(false) } }
 
     private func drag(_ e: NSEvent) {
         let x = convert(e.locationInWindow, from: nil).x - HUDMetrics.shadowPad - HUDMetrics.barLeading
         onDrag?(state.level(forX: x))
     }
-    override func mouseDown(with e: NSEvent) { state.dragging = true; setHover(true); drag(e) }
-    override func mouseDragged(with e: NSEvent) { drag(e) }
-    override func mouseUp(with e: NSEvent) { state.dragging = false; if !inside { setHover(false) } }
+    override func mouseDown(with e: NSEvent) {
+        // Only the slider itself reacts; clicks elsewhere on the capsule are swallowed and do nothing.
+        guard barRect.contains(convert(e.locationInWindow, from: nil)) else { return }
+        state.dragging = true
+        drag(e)
+    }
+    override func mouseDragged(with e: NSEvent) { if state.dragging { drag(e) } }
+    override func mouseUp(with e: NSEvent) { state.dragging = false }
 }
 
 final class HUDWindow {
@@ -280,6 +297,7 @@ final class HUDWindow {
     let container: HUDContainer
     private let panel: NSPanel
     private var hideTimer: Timer?
+    private var pointerTimer: Timer?
 
     init() {
         container = HUDContainer(state: state)
@@ -291,6 +309,7 @@ final class HUDWindow {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         panel.contentView = container
         panel.alphaValue = 0
+        panel.ignoresMouseEvents = true
         container.onHoverChange = { [weak self] hovering in
             if hovering { self?.hideTimer?.invalidate() } else { self?.scheduleHide() }
         }
@@ -304,6 +323,11 @@ final class HUDWindow {
         panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { $0.duration = 0.12; panel.animator().alphaValue = 1 }
+        if pointerTimer == nil {
+            let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.container.pointerMoved(toScreen: NSEvent.mouseLocation) }
+            RunLoop.main.add(t, forMode: .common)
+            pointerTimer = t
+        }
         hideTimer?.invalidate()
         if autoHide && !state.hovering { scheduleHide() }
     }
@@ -313,7 +337,11 @@ final class HUDWindow {
         hideTimer = Timer.scheduledTimer(withTimeInterval: 1.6, repeats: false) { [weak self] _ in
             guard let self, !self.state.hovering else { return }
             NSAnimationContext.runAnimationGroup({ $0.duration = 0.35; self.panel.animator().alphaValue = 0 },
-                                                 completionHandler: { if self.panel.alphaValue == 0 { self.panel.orderOut(nil) } })
+                                                 completionHandler: {
+                guard self.panel.alphaValue == 0 else { return }
+                self.panel.orderOut(nil)
+                self.pointerTimer?.invalidate(); self.pointerTimer = nil
+            })
         }
     }
 }
