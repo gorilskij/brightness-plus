@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             c.step(up: up, fine: fine)
             return true
         }
+        keyTap.onOtherOverlayKey = { [weak self] in self?.controller.hud.hideNow() }
         startKeyTap()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)

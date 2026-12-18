@@ -243,6 +243,17 @@ final class HUDWindow {
         if autoHide && !state.hovering { scheduleHide() }
     }
 
+    /// Remove the overlay at once, with no fade (another system overlay is taking the slot).
+    func hideNow() {
+        hideTimer?.invalidate()
+        pointerTimer?.invalidate(); pointerTimer = nil
+        state.hovering = false
+        state.dragging = false
+        panel.ignoresMouseEvents = true
+        panel.alphaValue = 0
+        panel.orderOut(nil)
+    }
+
     private func scheduleHide() {
         hideTimer?.invalidate()
         hideTimer = Timer.scheduledTimer(withTimeInterval: 1.6, repeats: false) { [weak self] _ in
