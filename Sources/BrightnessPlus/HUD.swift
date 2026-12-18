@@ -236,6 +236,9 @@ final class HUDWindow {
         panel.hasShadow = false
         panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        // NSPanel hides itself whenever its app is inactive, which a menu bar app almost always is.
+        // Left on, the window server keeps it off every Space, so it only shows where it was first drawn.
+        panel.hidesOnDeactivate = false
         panel.contentView = container
         panel.alphaValue = 0
         panel.ignoresMouseEvents = true
