@@ -109,6 +109,17 @@ already caps the multiplier at the current headroom, so it follows without clipp
 to its original value when each was switched off. The reduction at maximum system brightness, where
 the boost zone actually operates, was not measured.
 
+## Sharing the slot with the system overlay
+
+The system's volume and keyboard-backlight overlay uses the same screen position.
+
+- A volume, mute or keyboard-backlight key hides our overlay at once.
+- The system overlay can't be dismissed from outside: it is a window of the MenuBarAgent process with
+  no close action. Accessibility press/cancel and the private `OSDManager` calls were tried and had no
+  effect on how long it stays up (about 1.4 s either way). So when a brightness key follows a volume
+  key, our overlay draws on top (it sits at a higher window level) and turns opaque until the system
+  one has gone.
+
 ## Known gaps
 
 - Overlay look and animation don't yet match the native one closely.
