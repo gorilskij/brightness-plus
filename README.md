@@ -10,7 +10,7 @@ It is one continuous bar, driven by the ordinary brightness keys, with an overla
 system one:
 
 <p align="center">
-  <img src="docs/overlay-boost.png" alt="The Brightness+ overlay with the bar filled into the boost zone" width="548">
+  <img src="docs/overlay-boost.png" alt="The Brightness+ overlay with the bar filled into the boost zone" width="528">
 </p>
 
 The two tick marks are where the modes switch over: extra dimming on the left, the normal
@@ -38,8 +38,8 @@ shortcut at any brightness. Brightness+ leaves the normal range exactly as it is
   happens after sleep.
 
 <p align="center">
-  <img src="docs/overlay-dim.png" alt="The overlay in the dim zone" width="548"><br>
-  <img src="docs/overlay-normal.png" alt="The overlay in the normal zone" width="548">
+  <img src="docs/overlay-dim.png" alt="The overlay in the dim zone" width="528"><br>
+  <img src="docs/overlay-normal.png" alt="The overlay in the normal zone" width="528">
 </p>
 
 ## Requirements
