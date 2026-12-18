@@ -6,6 +6,29 @@ final class AppStatus: ObservableObject {
     @Published var boostAvailable = true
 }
 
+/// A count with − and + buttons on the right.
+struct StepCountRow: View {
+    let title: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack(spacing: 10) {
+                Text("\(value)").monospacedDigit().frame(minWidth: 22, alignment: .trailing)
+                ControlGroup {
+                    Button { value -= 1 } label: { Image(systemName: "minus").frame(width: 22, height: 18) }
+                        .disabled(value <= range.lowerBound)
+                    Button { value += 1 } label: { Image(systemName: "plus").frame(width: 22, height: 18) }
+                        .disabled(value >= range.upperBound)
+                }
+                .controlSize(.large)
+                .fixedSize()
+            }
+        }
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var settings: Settings
     @ObservedObject var status: AppStatus
@@ -13,19 +36,19 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Extended range") {
-                Stepper("Dim steps: \(settings.dimSteps)", value: $settings.dimSteps, in: Settings.dimStepsRange)
-                LabeledContent("Minimum brightness") {
+                StepCountRow(title: "Dim steps", value: $settings.dimSteps, range: Settings.dimStepsRange)
+                LabeledContent("Minimum dim") {
                     HStack {
                         Slider(value: $settings.minBrightness, in: Settings.minBrightnessRange)
                         Text(String(format: "%.0f%%", settings.minBrightness * 100)).monospacedDigit().frame(width: 48, alignment: .trailing)
                     }
                 }
-                Stepper("Boost steps: \(settings.boostSteps)", value: $settings.boostSteps, in: Settings.boostStepsRange)
+                StepCountRow(title: "Boost steps", value: $settings.boostSteps, range: Settings.boostStepsRange)
                     .disabled(!status.boostAvailable)
                 LabeledContent("Maximum boost") {
                     HStack {
-                        Slider(value: $settings.maxBoost, in: Settings.maxBoostRange, step: 0.25)
-                        Text(String(format: "%.2f×", settings.maxBoost)).monospacedDigit().frame(width: 48, alignment: .trailing)
+                        Slider(value: $settings.maxBoost, in: Settings.maxBoostRange)
+                        Text(String(format: "%.1f×", settings.maxBoost)).monospacedDigit().frame(width: 48, alignment: .trailing)
                     }
                 }
                 .disabled(!status.boostAvailable)
@@ -36,8 +59,8 @@ struct SettingsView: View {
             }
 
             Section("After sleep") {
-                Toggle("Turn off HDR boost", isOn: $settings.resetBoostOnWake)
-                Toggle("Turn off extra dimming", isOn: $settings.resetDimOnWake)
+                Toggle("Turn off dimming", isOn: $settings.resetDimOnWake)
+                Toggle("Turn off boost", isOn: $settings.resetBoostOnWake)
             }
 
             Section("General") {

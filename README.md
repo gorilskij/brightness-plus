@@ -51,11 +51,11 @@ Hovering over the overlay turns the bar into a slider; dragging on the track set
 | Setting | Default |
 |---|---|
 | Dim steps (3–16) | 6 |
-| Minimum brightness, the bottom of the dim range (2–50%) | 2% |
+| Minimum dim, the brightness at the bottom of the dim range (2–50%) | 2% |
 | Boost steps (3–16) | 8 |
 | Maximum boost (1.5–4×) | 4× |
-| Turn off HDR boost after sleep | On |
-| Turn off extra dimming after sleep | Off |
+| Turn off dimming after sleep | Off |
+| Turn off boost after sleep | On |
 | Launch at login | Off |
 
 ## Building and running
