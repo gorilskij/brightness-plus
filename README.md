@@ -80,6 +80,8 @@ the binary from a terminal that already has the permission instead:
 
 Quitting restores the display's colour settings.
 
+The app icon is drawn by `swift scripts/make-icon.swift`, which regenerates `Resources/AppIcon.icns`.
+
 ## Layout
 
 | File | Role |
@@ -123,7 +125,7 @@ The system's volume and keyboard-backlight overlay uses the same screen position
 ## Known gaps
 
 - Overlay look and animation don't yet match the native one closely.
-- No app icon; ad-hoc signing only.
+- Ad-hoc signing only.
 - On square-cornered HDR displays the trigger pixel may be visible.
 
 ## Prior art
