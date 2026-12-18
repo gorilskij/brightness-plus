@@ -90,7 +90,7 @@ enum MenuBarIcon {
             plus.stroke()
 
             let rays = NSBezierPath()
-            rays.lineWidth = 1.7
+            rays.lineWidth = 2.0
             rays.lineCapStyle = .round
             for i in 0..<4 {
                 let a = .pi / 4 + CGFloat(i) * .pi / 2
