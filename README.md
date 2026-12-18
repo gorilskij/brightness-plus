@@ -93,9 +93,21 @@ Quitting restores the display's colour settings.
 
 ## Night Shift and True Tone
 
-Neither touches the gamma table. Tested on macOS 27.2 by applying a 0.5× table, toggling each
-on and off, and reading the table back: it stayed at exactly 0.5× throughout, with no tint in it.
-Only the dim side was tested this way, not the boost side.
+Neither touches the gamma table, but both reduce the HDR headroom while they are on.
+
+Tested on macOS 27.2 by applying a table (0.5× for dim, 1.5× with the HDR trigger for boost),
+toggling each feature on and off, and reading the table and headroom back:
+
+| | Gamma table | Headroom (at the brightness tested) |
+|---|---|---|
+| Both off | unchanged | 8.48× |
+| Night Shift on | unchanged | 5.33× (about 37% less) |
+| True Tone on | unchanged | 6.52× (about 23% less) |
+
+So dimming is unaffected. Boost keeps working, but its ceiling is lower while either is on; the app
+already caps the multiplier at the current headroom, so it follows without clipping. Headroom returned
+to its original value when each was switched off. The reduction at maximum system brightness, where
+the boost zone actually operates, was not measured.
 
 ## Known gaps
 
