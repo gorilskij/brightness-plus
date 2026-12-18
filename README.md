@@ -58,8 +58,7 @@ command line tools (`xcode-select --install`).
 ```sh
 git clone https://github.com/gorilskij/brightness-plus.git
 cd brightness-plus
-scripts/build-app.sh
-cp -R "build/Brightness+.app" /Applications/
+scripts/build-app.sh --install
 open "/Applications/Brightness+.app"
 ```
 
@@ -70,7 +69,8 @@ Privacy & Security → Accessibility and the keys start working straight away.
 If you use another app that changes the display's gamma or handles the brightness keys (Vivid,
 MonitorControl, BetterDisplay, Lunar), quit it first: two apps doing this fight each other.
 
-Because the build is signed ad hoc, macOS asks for the permission again each time you rebuild.
+The build script signs the app with your "Apple Development" certificate if you have one, and ad hoc
+otherwise. With an ad hoc signature macOS asks for the permission again each time you rebuild.
 
 ## Using it
 
@@ -123,16 +123,16 @@ More detail, including what was tested and what turned out not to be possible, i
 ## Development
 
 ```sh
-scripts/build-app.sh                                               # build build/Brightness+.app
-"build/Brightness+.app/Contents/MacOS/BrightnessPlus"                # run from a terminal
-"build/Brightness+.app/Contents/MacOS/BrightnessPlus" --demo 19      # overlay only, at a fixed level
-"build/Brightness+.app/Contents/MacOS/BrightnessPlus" --settings     # open Settings at launch
-swift scripts/make-icon.swift                                      # redraw the app icon
-swift scripts/make-banner.swift                                    # redraw the README banner
+scripts/build-app.sh --install                             # build, sign, copy to /Applications
+open "/Applications/Brightness+.app"                       # launch (quit the running copy first)
+open "/Applications/Brightness+.app" --args --demo 19      # overlay only, at a fixed level
+open "/Applications/Brightness+.app" --args --settings     # open Settings at launch
+swift scripts/make-icon.swift                              # redraw the app icon
+swift scripts/make-banner.swift                            # redraw the README banner
 ```
 
-Running the binary from a terminal that already has the Accessibility permission avoids being
-asked for it after every rebuild.
+Launch through `open` rather than running the binary inside the bundle, so macOS sees the app by
+its bundle ID.
 
 ## Layout
 
