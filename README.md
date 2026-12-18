@@ -152,3 +152,7 @@ asked for it after every rebuild.
 The approach was learned from [BrightIntosh](https://github.com/niklasr22/BrightIntosh),
 [xdr-boost](https://github.com/levelsio/xdr-boost) and
 [MonitorControl](https://github.com/MonitorControl/MonitorControl). No code is copied from them.
+
+## Licence
+
+[MIT](LICENSE)
