@@ -75,8 +75,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// A large plus whose four corners are filled with diagonal rays that stop short of the centre:
-/// read together, a sun whose main rays are the plus. A template image, so the menu bar tints it.
+/// A plus at the centre with eight rays around it that don't touch it: a sun whose disc is the plus.
+/// A template image, so the menu bar tints it.
 enum MenuBarIcon {
     static func make() -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
@@ -85,17 +85,17 @@ enum MenuBarIcon {
             let plus = NSBezierPath()
             plus.lineWidth = 2.0
             plus.lineCapStyle = .round
-            plus.move(to: NSPoint(x: c.x - 7.5, y: c.y)); plus.line(to: NSPoint(x: c.x + 7.5, y: c.y))
-            plus.move(to: NSPoint(x: c.x, y: c.y - 7.5)); plus.line(to: NSPoint(x: c.x, y: c.y + 7.5))
+            plus.move(to: NSPoint(x: c.x - 3.0, y: c.y)); plus.line(to: NSPoint(x: c.x + 3.0, y: c.y))
+            plus.move(to: NSPoint(x: c.x, y: c.y - 3.0)); plus.line(to: NSPoint(x: c.x, y: c.y + 3.0))
             plus.stroke()
 
             let rays = NSBezierPath()
-            rays.lineWidth = 2.0
+            rays.lineWidth = 1.6
             rays.lineCapStyle = .round
-            for i in 0..<4 {
-                let a = .pi / 4 + CGFloat(i) * .pi / 2
-                rays.move(to: NSPoint(x: c.x + cos(a) * 4.6, y: c.y + sin(a) * 4.6))
-                rays.line(to: NSPoint(x: c.x + cos(a) * 7.6, y: c.y + sin(a) * 7.6))
+            for i in 0..<8 {
+                let a = CGFloat(i) * .pi / 4
+                rays.move(to: NSPoint(x: c.x + cos(a) * 6.2, y: c.y + sin(a) * 6.2))
+                rays.line(to: NSPoint(x: c.x + cos(a) * 8.1, y: c.y + sin(a) * 8.1))
             }
             rays.stroke()
             return true
