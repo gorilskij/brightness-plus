@@ -91,10 +91,15 @@ Quitting restores the display's colour settings.
 | `Settings.swift`, `SettingsView.swift` | Preferences and their window |
 | `main.swift` | App lifecycle, menu bar item, permission flow |
 
+## Night Shift and True Tone
+
+Neither touches the gamma table. Tested on macOS 27.2 by applying a 0.5× table, toggling each
+on and off, and reading the table back: it stayed at exactly 0.5× throughout, with no tint in it.
+Only the dim side was tested this way, not the boost side.
+
 ## Known gaps
 
 - Overlay look and animation don't yet match the native one closely.
-- Not yet checked whether Night Shift or True Tone disturb the gamma table while dimmed or boosted.
 - No app icon; ad-hoc signing only.
 - On square-cornered HDR displays the trigger pixel may be visible.
 
