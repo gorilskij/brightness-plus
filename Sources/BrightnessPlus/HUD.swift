@@ -10,6 +10,8 @@ final class HUDState: ObservableObject {
     let normal = BrightnessController.normalSteps
     @Published var hovering = false     // pointer is over the overlay: show a continuous slider
     @Published var dragging = false
+    /// A system overlay (volume etc.) is on screen underneath ours: go opaque so it doesn't show through.
+    @Published var covering = false
 
     var count: Int { dim + normal + boost }
     private func ticksBefore(_ i: Int) -> Int { (dim > 0 && i >= dim ? 1 : 0) + (boost > 0 && i >= dim + normal ? 1 : 0) }
@@ -122,6 +124,8 @@ struct HUDView: View {
             .padding(.trailing, HUDMetrics.trailing)
         }
         .frame(height: HUDMetrics.height)
+        .background { Capsule().fill(Color(white: 0.13)).opacity(s.covering ? 1 : 0) }
+        .animation(.easeOut(duration: 0.25), value: s.covering)
 
         Group {
             if #available(macOS 26.0, *) {
@@ -203,12 +207,26 @@ final class HUDContainer: NSView {
     override func mouseUp(with e: NSEvent) { state.dragging = false }
 }
 
+enum SystemOverlay {
+    /// Whether the system's own overlay (volume, keyboard backlight) is currently on screen in `slot`
+    /// (screen coordinates, origin top-left). It can't be dismissed from outside, only detected.
+    static func isVisible(in slot: CGRect) -> Bool {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return false }
+        return list.contains { w in
+            guard w[kCGWindowOwnerName as String] as? String == "MenuBarAgent",
+                  let d = w[kCGWindowBounds as String] as? NSDictionary, let b = CGRect(dictionaryRepresentation: d) else { return false }
+            return b.height > 60 && b.height < 250 && b.width < 700 && b.intersects(slot)
+        }
+    }
+}
+
 final class HUDWindow {
     let state = HUDState()
     let container: HUDContainer
     private let panel: NSPanel
     private var hideTimer: Timer?
     private var pointerTimer: Timer?
+    private var pollCount = 0
 
     init() {
         container = HUDContainer(state: state)
@@ -235,12 +253,28 @@ final class HUDWindow {
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { $0.duration = 0.12; panel.animator().alphaValue = 1 }
         if pointerTimer == nil {
-            let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.container.pointerMoved(toScreen: NSEvent.mouseLocation) }
+            let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.poll() }
             RunLoop.main.add(t, forMode: .common)
             pointerTimer = t
         }
+        updateCovering()
         hideTimer?.invalidate()
         if autoHide && !state.hovering { scheduleHide() }
+    }
+
+    private func poll() {
+        container.pointerMoved(toScreen: NSEvent.mouseLocation)
+        pollCount += 1
+        if pollCount % 6 == 0 { updateCovering() }
+    }
+
+    private func updateCovering() {
+        guard let primary = NSScreen.screens.first else { return }
+        // Our capsule in the window list's coordinates (origin at the top-left of the primary screen).
+        let c = panel.frame.insetBy(dx: HUDMetrics.shadowPad, dy: HUDMetrics.shadowPad)
+        let slot = CGRect(x: c.minX, y: primary.frame.maxY - c.maxY, width: c.width, height: c.height)
+        let covering = SystemOverlay.isVisible(in: slot)
+        if state.covering != covering { state.covering = covering }
     }
 
     /// Remove the overlay at once, with no fade (another system overlay is taking the slot).
