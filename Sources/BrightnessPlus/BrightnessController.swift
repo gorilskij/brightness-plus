@@ -9,8 +9,6 @@ import Combine
 ///   (dim+16, dim+16+boost] boost zone: system brightness pinned at max, gamma multiplier above 1
 final class BrightnessController {
     static let normalSteps = 16
-    /// Gamma multiplier at the darkest dim level.
-    static let minFactor: Float = 0.02
     /// The normal range bottoms out at one tick, so the backlight never switches off.
     static let sysMin: Float = 1.0 / 16
 
@@ -48,7 +46,7 @@ final class BrightnessController {
 
         settings.$dimSteps.combineLatest(settings.$boostSteps).dropFirst()
             .sink { [weak self] d, b in self?.reconfigure(dim: d, boost: b) }.store(in: &cancellables)
-        settings.$maxBoost.dropFirst()
+        settings.$maxBoost.merge(with: settings.$minBrightness).dropFirst(2)
             .sink { [weak self] _ in DispatchQueue.main.async { self?.apply() } }.store(in: &cancellables)
 
         let ws = NSWorkspace.shared.notificationCenter
@@ -106,7 +104,8 @@ final class BrightnessController {
         guard let screen else { return }
         var factor: Float = 1
         if inDimZone {
-            factor = Self.minFactor + (1 - Self.minFactor) * Float(level / (dim + 1))
+            let minFactor = Float(settings.minBrightness)
+            factor = minFactor + (1 - minFactor) * Float(level / (dim + 1))
         } else if inBoostZone {
             // Never ask for more than the display currently grants, or highlights clip.
             let headroom = Float(screen.maximumExtendedDynamicRangeColorComponentValue)

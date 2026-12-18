@@ -14,6 +14,12 @@ struct SettingsView: View {
         Form {
             Section("Extended range") {
                 Stepper("Dim steps: \(settings.dimSteps)", value: $settings.dimSteps, in: Settings.dimStepsRange)
+                LabeledContent("Minimum brightness") {
+                    HStack {
+                        Slider(value: $settings.minBrightness, in: Settings.minBrightnessRange)
+                        Text(String(format: "%.0f%%", settings.minBrightness * 100)).monospacedDigit().frame(width: 48, alignment: .trailing)
+                    }
+                }
                 Stepper("Boost steps: \(settings.boostSteps)", value: $settings.boostSteps, in: Settings.boostStepsRange)
                     .disabled(!status.boostAvailable)
                 LabeledContent("Maximum boost") {
