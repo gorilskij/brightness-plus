@@ -44,7 +44,7 @@ rays.stroke()
 // Wordmark and tagline.
 let title = NSAttributedString(string: "Brightness+", attributes: [.font: rounded(132, .bold), .foregroundColor: NSColor.white, .kern: -2.0])
 title.draw(at: NSPoint(x: 340, y: 268))
-let tagline = NSAttributedString(string: "The brightness keys, past both ends of the bar.",
+let tagline = NSAttributedString(string: "Extend your brightness bar",
                                  attributes: [.font: rounded(40, .medium), .foregroundColor: NSColor.white.withAlphaComponent(0.9)])
 tagline.draw(at: NSPoint(x: 346, y: 204))
 
