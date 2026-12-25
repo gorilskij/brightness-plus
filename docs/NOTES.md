@@ -32,6 +32,17 @@ already caps the multiplier at the current headroom, so it follows without clipp
 to its original value when each was switched off. The reduction at maximum system brightness, where
 the boost zone actually operates, was not measured.
 
+## Staying on every Space
+
+A long-lived window with `.canJoinAllSpaces` can end up listed on a single Space (seen after six days of
+running; what triggers it is unknown). It then appears only there, or mid-swipe between Spaces. The window
+server's sticky flag stays set, but `CGSCopySpacesForWindows` returns one Space. Ordering the window out and
+in, or setting `collectionBehavior` again, does not repair it; a new window is on every Space again.
+
+- The overlay gets a new panel each time it appears.
+- The HDR trigger window is replaced when `isOnActiveSpace` turns false.
+- The state can be forced for testing by calling `CGSRemoveWindowsFromSpaces` on a window of one's own process.
+
 ## Sharing the slot with the system overlay
 
 The system's volume and keyboard-backlight overlay uses the same screen position.

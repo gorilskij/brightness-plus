@@ -92,10 +92,14 @@ final class HDRTrigger {
 
     private var window: NSWindow?
     private var renderer: Renderer?
+    private var lastBuilt = Date.distantPast
     var isOn: Bool { window != nil }
 
     func set(on: Bool, screen: NSScreen) {
-        if on == isOn { return }
+        // Like the overlay's panel, this window can get stuck on one Space, which would end the boost on the
+        // others. Only a new window fixes that (see HUDWindow.renewPanel).
+        let stuck = window.map { !$0.isOnActiveSpace } ?? false && Date().timeIntervalSince(lastBuilt) > 1
+        if on == isOn && !(on && stuck) { return }
         guard on else { window?.orderOut(nil); window = nil; renderer = nil; return }
         guard let device = MTLCreateSystemDefaultDevice() else { return }
 
@@ -118,7 +122,9 @@ final class HDRTrigger {
         w.contentView = view
         w.setFrame(frame, display: true)
         w.orderFrontRegardless()
+        window?.orderOut(nil)   // a stuck one, removed only now so HDR mode doesn't drop out in between
         window = w
+        lastBuilt = Date()
         renderer = r
     }
 }

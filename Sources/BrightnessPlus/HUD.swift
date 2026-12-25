@@ -223,14 +223,22 @@ enum SystemOverlay {
 final class HUDWindow {
     let state = HUDState()
     let container: HUDContainer
-    private let panel: NSPanel
+    private var panel: NSPanel
     private var hideTimer: Timer?
     private var pointerTimer: Timer?
     private var pollCount = 0
 
     init() {
         container = HUDContainer(state: state)
-        panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel = Self.makePanel()
+        panel.contentView = container
+        container.onHoverChange = { [weak self] hovering in
+            if hovering { self?.hideTimer?.invalidate() } else { self?.scheduleHide() }
+        }
+    }
+
+    private static func makePanel() -> NSPanel {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -239,15 +247,25 @@ final class HUDWindow {
         // NSPanel hides itself whenever its app is inactive, which a menu bar app almost always is.
         // Left on, the window server keeps it off every Space, so it only shows where it was first drawn.
         panel.hidesOnDeactivate = false
-        panel.contentView = container
+        panel.isReleasedWhenClosed = false
         panel.alphaValue = 0
         panel.ignoresMouseEvents = true
-        container.onHoverChange = { [weak self] hovering in
-            if hovering { self?.hideTimer?.invalidate() } else { self?.scheduleHide() }
-        }
+        return panel
+    }
+
+    /// Move the overlay into a new panel. After days of use the window server can end up listing a panel on
+    /// a single Space although it is still flagged for all of them, and neither ordering it out and in nor
+    /// setting collectionBehavior again repairs that. A new panel always starts out on every Space.
+    private func renewPanel() {
+        let old = panel
+        old.contentView = nil
+        old.close()
+        panel = Self.makePanel()
+        panel.contentView = container
     }
 
     func show(on screen: NSScreen, autoHide: Bool = true) {
+        if !panel.isVisible { renewPanel() }
         let size = container.fittingSize
         let pad = HUDMetrics.shadowPad
         let x = screen.frame.maxX - HUDMetrics.screenRight + pad - size.width
@@ -295,9 +313,11 @@ final class HUDWindow {
         hideTimer?.invalidate()
         hideTimer = Timer.scheduledTimer(withTimeInterval: 1.6, repeats: false) { [weak self] _ in
             guard let self, !self.state.hovering else { return }
-            NSAnimationContext.runAnimationGroup({ $0.duration = 0.35; self.panel.animator().alphaValue = 0 },
+            let fading = self.panel
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.35; fading.animator().alphaValue = 0 },
                                                  completionHandler: {
-                guard self.panel.alphaValue == 0 else { return }
+                // Shown again meanwhile, possibly in a new panel.
+                guard self.panel === fading, fading.alphaValue == 0 else { return }
                 self.panel.orderOut(nil)
                 self.pointerTimer?.invalidate(); self.pointerTimer = nil
             })
